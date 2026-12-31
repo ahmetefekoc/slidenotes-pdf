@@ -1,0 +1,21 @@
+{
+  "name": "slidenotes-pdf",
+  "version": "1.0.0",
+  "description": "PPT ve PPTX sunumlarını orijinal düzenini bozmadan PDF'e dönüştüren web uygulaması",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/converter.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "multer": "^2.5.0"
+  }
+}

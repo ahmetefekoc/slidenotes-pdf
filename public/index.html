@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlideNotes PDF — PPT ve PPTX Dosyalarını Bozmadan PDF'e Dönüştür</title>
+  <meta
+    name="description"
+    content="PowerPoint (.ppt ve .pptx) sunumlarınızı yazı tipleri, tablolar, grafikler ve sayfa düzeni bozulmadan orijinal kalitede PDF'e dönüştürün ve anında önizleyin."
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C1F26'/%3E%3Cpath d='M10 8h8l4 4v12a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z' fill='none' stroke='%23FAF8F5' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 18h8M12 22h5' stroke='%23D94B2B' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand" id="brand-link">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <path d="M8 13h8" />
+            <path d="M8 17h5" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">SlideNotes</span>
+          <span class="brand-suffix">PDF</span>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <div class="engine-status" id="engine-status" title="Dönüştürme motoru durumu">
+          <span class="status-dot" id="engine-dot" aria-hidden="true"></span>
+          <span class="status-label" id="engine-label">Motor kontrol ediliyor…</span>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="theme-toggle"
+          aria-label="Temayı değiştir"
+          title="Açık / Koyu tema"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content" id="app-workspace">
+    <section class="hero">
+      <h1 class="hero-title">
+        Sunumlarınızı <em>orijinal düzenini bozmadan</em> PDF’e dönüştürün.
+      </h1>
+      <p class="hero-subtitle">
+        Eski <code>.ppt</code> ve güncel <code>.pptx</code> dosyaları; Office metrik uyumlu yazı tipleri ve kayıpsız
+        görsel işleme motoruyla birebir aslına sadık PDF belgelerine çevrilir.
+      </p>
+    </section>
+
+    <div class="studio-layout" id="studio-layout">
+      <section class="converter-column" aria-label="Dosya yükleme ve dönüştürme">
+        <!-- Dropzone -->
+        <div
+          class="dropzone"
+          id="dropzone"
+          role="button"
+          tabindex="0"
+          aria-label="PPT veya PPTX dosyası yüklemek için tıklayın veya sürükleyip bırakın"
+        >
+          <input
+            type="file"
+            id="file-input"
+            class="sr-only"
+            accept=".ppt,.pptx,.ppsx,.potx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            multiple
+          />
+          <div class="dropzone-art" aria-hidden="true">
+            <div class="sheet sheet-back"><span>PPTX</span></div>
+            <div class="sheet sheet-front">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+          </div>
+
+          <h2 class="dropzone-title">Sunum dosyalarını buraya bırakın</h2>
+          <p class="dropzone-hint">
+            veya cihazınızdan seçin &mdash; <code>.ppt</code>, <code>.pptx</code> (dosya başı en fazla <span id="max-size-label">100</span> MB)
+          </p>
+
+          <div class="dropzone-buttons">
+            <button type="button" class="btn btn-primary" id="browse-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+              </svg>
+              Dosya Seç
+            </button>
+            <button type="button" class="btn btn-ghost" id="sample-btn">
+              Örnek sunumla dene
+            </button>
+          </div>
+        </div>
+
+        <!-- Export Fidelity Settings -->
+        <div class="options-panel" aria-label="PDF dönüştürme ayarları">
+          <div class="option-group">
+            <span class="option-heading">Çıktı Kalitesi</span>
+            <div class="segmented-control" role="radiogroup" aria-label="PDF çıktı kalitesi">
+              <button
+                type="button"
+                class="segment is-active"
+                id="quality-lossless"
+                data-quality="lossless"
+                role="radio"
+                aria-checked="true"
+              >
+                <span class="segment-title">Orijinal (Kayıpsız)</span>
+                <span class="segment-desc">Görseller sıkıştırılmaz</span>
+              </button>
+              <button
+                type="button"
+                class="segment"
+                id="quality-balanced"
+                data-quality="balanced"
+                role="radio"
+                aria-checked="false"
+              >
+                <span class="segment-title">Dengeli (300 DPI)</span>
+                <span class="segment-desc">Daha küçük dosya boyutu</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="option-toggles">
+            <label class="toggle-item" for="opt-notes">
+              <input type="checkbox" id="opt-notes" />
+              <span class="toggle-box" aria-hidden="true"></span>
+              <span class="toggle-copy">
+                <span class="toggle-title">Konuşmacı notlarını dahil et</span>
+                <span class="toggle-desc">Slayt altı not sayfalarını PDF'e ekler</span>
+              </span>
+            </label>
+
+            <label class="toggle-item" for="opt-pdfa">
+              <input type="checkbox" id="opt-pdfa" />
+              <span class="toggle-box" aria-hidden="true"></span>
+              <span class="toggle-copy">
+                <span class="toggle-title">PDF/A-2b arşiv uyumluluğu</span>
+                <span class="toggle-desc">Uzun vadeli saklama ve baskı standardı</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Global Error Banner -->
+        <div class="alert-banner hidden" id="global-alert" role="alert">
+          <span id="global-alert-text"></span>
+          <button type="button" class="alert-close" id="global-alert-close" aria-label="Uyarıyı kapat">&times;</button>
+        </div>
+
+        <!-- Queue & Converted Files -->
+        <section class="jobs-section hidden" id="jobs-section" aria-label="Dönüştürülen dosyalar">
+          <div class="jobs-header">
+            <div class="jobs-title-wrap">
+              <h2 class="jobs-heading">Dönüştürülen Dosyalar</h2>
+              <span class="jobs-count" id="jobs-count">0</span>
+            </div>
+            <div class="jobs-toolbar">
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="download-zip-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Tümünü ZIP İndir
+              </button>
+              <button type="button" class="btn btn-text btn-sm" id="clear-jobs-btn">
+                Listeyi Temizle
+              </button>
+            </div>
+          </div>
+
+          <ul class="job-list" id="job-list"></ul>
+        </section>
+
+        <!-- Minimal Fidelity Guarantees Strip -->
+        <section class="guarantees" aria-label="Teknik özellikler">
+          <article class="guarantee-item">
+            <h3>Metrik Uyumlu Yazı Tipleri</h3>
+            <p>Calibri (Carlito), Cambria (Caladea) ve Arial/Times (Liberation) eşleşmeleriyle satır kırılmaları ve kutu sınırları kaymaz.</p>
+          </article>
+          <article class="guarantee-item">
+            <h3>Vektör &amp; Tablo Bütünlüğü</h3>
+            <p>Grafikler, tablolar, matematiksel şekiller ve Türkçe karakterler ekran görüntüsü yerine gerçek PDF vektörü olarak kaydedilir.</p>
+          </article>
+          <article class="guarantee-item">
+            <h3>Gizli ve Geçici İşleme</h3>
+            <p>Yüklenen sunumlar dönüştürme bitiminde hemen silinir; oluşturulan PDF'ler <span id="ttl-label">20</span> dakika sonra sunucudan kalıcı olarak kaldırılır.</p>
+          </article>
+        </section>
+      </section>
+
+      <!-- Live Side-by-Side PDF Preview Panel -->
+      <aside class="preview-column hidden" id="preview-panel" aria-label="PDF Önizleme">
+        <div class="preview-card">
+          <div class="preview-header">
+            <div class="preview-meta">
+              <h2 class="preview-title" id="preview-title">Önizleme</h2>
+              <p class="preview-subtitle" id="preview-subtitle"></p>
+            </div>
+            <div class="preview-actions">
+              <a class="btn btn-secondary btn-sm" id="preview-newtab" href="#" target="_blank" rel="noopener">
+                Yeni Sekme
+              </a>
+              <a class="btn btn-primary btn-sm" id="preview-download" href="#" download>
+                İndir
+              </a>
+              <button type="button" class="icon-btn icon-btn-sm" id="preview-close" aria-label="Önizlemeyi kapat" title="Kapat (Esc)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="preview-body">
+            <iframe id="preview-iframe" title="Dönüştürülen PDF önizlemesi"></iframe>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>SlideNotes PDF &mdash; Orijinal düzeni koruyan PPT / PPTX → PDF dönüştürücü</span>
+      <span class="footer-tech" id="footer-engine-info">LibreOffice Impress + Office Metrik Fontları</span>
+    </div>
+  </footer>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
