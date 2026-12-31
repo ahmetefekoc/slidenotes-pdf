@@ -115,7 +115,8 @@ async function checkEngineHealth() {
       const fontNote = data.calibriFont && data.calibriFont.includes('Carlito')
         ? ' • Office Metrik Fontlar Aktif'
         : '';
-      els.footerEngineInfo.textContent = `${shortEngine}${fontNote}`;
+      const verNote = data.appVersion ? ` • v${data.appVersion}` : '';
+      els.footerEngineInfo.textContent = `${shortEngine}${fontNote}${verNote}`;
     } else {
       els.engineDot.className = 'status-dot is-error';
       els.engineLabel.textContent = 'Motor çevrimdışı';

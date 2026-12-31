@@ -159,4 +159,19 @@ test('normalizeSlideXml fixes uniform-baseline paragraphs without touching scien
   assert.ok(xml.includes('<a:endParaRPr sz="2133"/>'), `Expected scaled spacer endParaRPr, got:\n${xml}`);
   // Second textbox (H2O scientific formula) must remain completely untouched
   assert.ok(xml.includes('<a:rPr baseline="-25000" sz="2400"/><a:t>2</a:t>'), 'Scientific subscript H2O must remain untouched');
+
+  // Verify .ppt -> .pptx pattern: trailing space run + empty spacer paragraph without baseline attr
+  const pptConvertedXml = `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+    <p:cSld><p:spTree><p:sp><p:txBody>
+      <a:p>
+        <a:r><a:rPr sz="3200" baseline="-25000"/><a:t>Bununla birlikte, tıp alanındaki yapay zeka</a:t></a:r>
+        <a:r><a:rPr sz="3200"/><a:t> </a:t></a:r>
+        <a:endParaRPr sz="3200"/>
+      </a:p>
+      <a:p><a:endParaRPr sz="3200"/></a:p>
+    </p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+  const pptNorm = normalizeSlideXml(pptConvertedXml);
+  assert.equal(pptNorm.modifiedCount, 2);
+  assert.ok(!pptNorm.xml.includes('baseline="-25000"'));
+  assert.ok(pptNorm.xml.includes('<a:p><a:endParaRPr sz="2133"/></a:p>'));
 });

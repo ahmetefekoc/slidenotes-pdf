@@ -224,19 +224,13 @@ export async function convertPresentationToPdf({
     await fs.mkdir(profileDir, { recursive: true });
     await fs.copyFile(inputPath, stagedInput);
 
-    if (format === 'PPTX') {
-      try {
-        await normalizePptxFileInPlace(stagedInput);
-      } catch {
-        // Fallback safely to the untouched original PPTX if archive structure is unusual
-        await fs.copyFile(inputPath, stagedInput);
-      }
-    }
-
-    const filterArg = buildPdfFilterArg({ quality, includeNotes, pdfA });
     const profileUrl = `file://${profileDir}`;
-
-    const args = [
+    const sofficeEnv = {
+      ...process.env,
+      HOME: workDir,
+      SAL_USE_VCLPLUGIN: 'svp',
+    };
+    const baseSofficeFlags = [
       '--headless',
       '--invisible',
       '--nologo',
@@ -244,22 +238,60 @@ export async function convertPresentationToPdf({
       '--norestore',
       '--nolockcheck',
       `-env:UserInstallation=${profileUrl}`,
+    ];
+
+    let conversionSource = stagedInput;
+    let normalizedParagraphs = 0;
+
+    if (format === 'PPTX') {
+      try {
+        const res = await normalizePptxFileInPlace(stagedInput);
+        normalizedParagraphs = res.fixedParagraphs;
+      } catch {
+        // Fallback safely to the untouched original PPTX if archive structure is unusual
+        await fs.copyFile(inputPath, stagedInput);
+      }
+    } else if (format === 'PPT') {
+      // Probe legacy .ppt via .pptx to detect & fix uniform-baseline overflow paragraphs;
+      // if no paragraph needed repair, convert the untouched original .ppt directly.
+      try {
+        const probeDir = path.join(workDir, 'ppt-probe');
+        await fs.mkdir(probeDir, { recursive: true });
+        await execFileAsync(
+          cachedSofficePath,
+          [...baseSofficeFlags, '--convert-to', 'pptx', '--outdir', probeDir, stagedInput],
+          {
+            timeout: CONVERSION_TIMEOUT_MS,
+            maxBuffer: 10 * 1024 * 1024,
+            env: sofficeEnv,
+          }
+        );
+        const probePptx = path.join(probeDir, 'input.pptx');
+        const res = await normalizePptxFileInPlace(probePptx);
+        if (res.fixedParagraphs > 0) {
+          conversionSource = probePptx;
+          normalizedParagraphs = res.fixedParagraphs;
+        }
+      } catch {
+        conversionSource = stagedInput;
+      }
+    }
+
+    const filterArg = buildPdfFilterArg({ quality, includeNotes, pdfA });
+    const args = [
+      ...baseSofficeFlags,
       '--convert-to',
       filterArg,
       '--outdir',
       workDir,
-      stagedInput,
+      conversionSource,
     ];
 
     try {
       await execFileAsync(cachedSofficePath, args, {
         timeout: CONVERSION_TIMEOUT_MS,
         maxBuffer: 10 * 1024 * 1024,
-        env: {
-          ...process.env,
-          HOME: workDir,
-          SAL_USE_VCLPLUGIN: 'svp',
-        },
+        env: sofficeEnv,
       });
     } catch (execErr) {
       const stderr = execErr?.stderr ? String(execErr.stderr).trim() : '';
@@ -307,6 +339,7 @@ export async function convertPresentationToPdf({
       quality: quality === 'balanced' ? 'balanced' : 'lossless',
       includeNotes: Boolean(includeNotes),
       pdfA: Boolean(pdfA),
+      normalizedParagraphs,
     };
   } finally {
     conversionQueue.release();

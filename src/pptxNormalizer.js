@@ -9,27 +9,32 @@ import { promises as fs } from 'node:fs';
  * LibreOffice Impress instead reserves the full unscaled font height + baseline offset per line,
  * causing ~2x double-spaced lines that overflow and clip slides.
  *
- * This normalizer rewrites ONLY uniform-baseline multi-character paragraphs (and empty spacer
- * paragraphs in the same text body) to their visually equivalent unshifted font size (`sz * 2/3`),
- * leaving mixed-run scientific/math subscripts & superscripts (e.g. H₂O, CO₂, x²) 100% untouched.
+ * This normalizer rewrites ONLY uniform-baseline multi-character paragraphs (and matching empty
+ * spacer paragraphs in the same text body) to their visually equivalent unshifted font size
+ * (`sz * 2/3`), leaving mixed-run scientific/math subscripts & superscripts (e.g. H₂O, CO₂, x²)
+ * 100% untouched.
  */
 
 const POWERPOINT_SCRIPT_SCALE = 2 / 3;
 const MIN_NORMALIZE_TEXT_LEN = 8;
+const MIN_MAJORITY_CHAR_RATIO = 0.85;
 
 function extractAttrInt(tag, attrName) {
   const match = tag.match(new RegExp(`\\b${attrName}="(-?\\d+)"`));
   return match ? Number.parseInt(match[1], 10) : null;
 }
 
-function stripBaselineAndScaleSize(rPrTag) {
+function stripBaselineAndScaleSize(rPrTag, forceScaleWithoutBaseline = false) {
+  const baseline = extractAttrInt(rPrTag, 'baseline');
   const sz = extractAttrInt(rPrTag, 'sz');
-  const scaledSz = sz !== null ? Math.max(100, Math.round(sz * POWERPOINT_SCRIPT_SCALE)) : null;
-
-  let updated = rPrTag.replace(/\s+\bbaseline="-?\d+"/, '');
-  if (scaledSz !== null) {
-    updated = updated.replace(/\bsz="\d+"/, `sz="${scaledSz}"`);
+  if (sz === null) return rPrTag;
+  if (!forceScaleWithoutBaseline && (baseline === null || baseline === 0)) {
+    return rPrTag;
   }
+
+  const scaledSz = Math.max(100, Math.round(sz * POWERPOINT_SCRIPT_SCALE));
+  let updated = rPrTag.replace(/\s+\bbaseline="-?\d+"/, '');
+  updated = updated.replace(/\bsz="\d+"/, `sz="${scaledSz}"`);
   return updated;
 }
 
@@ -38,19 +43,20 @@ function analyzeParagraph(pXml) {
   const runs = pXml.match(runRegex) || [];
   const hasField = /<a:fld\b/.test(pXml);
 
-  const nonEmptyRuns = [];
-  let visibleText = '';
+  const visibleRuns = [];
+  let totalNonWsChars = 0;
 
   for (const run of runs) {
     const textMatches = [...run.matchAll(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g)];
     const runText = textMatches.map((m) => m[1]).join('');
-    if (runText.length > 0) {
+    const nonWsLen = runText.replace(/\s+/g, '').length;
+    if (nonWsLen > 0) {
       const rPrMatch = run.match(/<a:rPr\b[^>]*>/);
       const rPrTag = rPrMatch ? rPrMatch[0] : null;
       const baseline = rPrTag ? (extractAttrInt(rPrTag, 'baseline') ?? 0) : 0;
       const sz = rPrTag ? extractAttrInt(rPrTag, 'sz') : null;
-      nonEmptyRuns.push({ run, rPrTag, baseline, sz });
-      visibleText += runText;
+      visibleRuns.push({ baseline, sz, nonWsLen });
+      totalNonWsChars += nonWsLen;
     }
   }
 
@@ -59,32 +65,56 @@ function analyzeParagraph(pXml) {
   const endBaseline = endParaTag ? (extractAttrInt(endParaTag, 'baseline') ?? 0) : 0;
   const endSz = endParaTag ? extractAttrInt(endParaTag, 'sz') : null;
 
-  const isUniformNonEmpty =
-    !hasField &&
-    nonEmptyRuns.length > 0 &&
-    visibleText.trim().length >= MIN_NORMALIZE_TEXT_LEN &&
-    nonEmptyRuns.every((r) => r.baseline !== 0 && r.sz !== null) &&
-    new Set(nonEmptyRuns.map((r) => r.baseline)).size === 1;
+  // Find dominant non-zero baseline among visible runs with explicit sz
+  let dominantBaseline = 0;
+  let dominantChars = 0;
+  const dominantSizes = new Set();
 
-  const isEmptySpacerWithBaseline =
-    !hasField &&
-    nonEmptyRuns.length === 0 &&
-    endBaseline !== 0 &&
-    endSz !== null;
+  if (!hasField && totalNonWsChars >= MIN_NORMALIZE_TEXT_LEN) {
+    const charsByBaseline = new Map();
+    for (const r of visibleRuns) {
+      if (r.baseline !== 0 && r.sz !== null) {
+        charsByBaseline.set(r.baseline, (charsByBaseline.get(r.baseline) || 0) + r.nonWsLen);
+      }
+    }
+    for (const [b, count] of charsByBaseline.entries()) {
+      if (count > dominantChars) {
+        dominantBaseline = b;
+        dominantChars = count;
+      }
+    }
+    if (dominantBaseline !== 0) {
+      for (const r of visibleRuns) {
+        if (r.baseline === dominantBaseline && r.sz !== null) {
+          dominantSizes.add(r.sz);
+        }
+      }
+    }
+  }
+
+  const isUniformNonEmpty =
+    dominantBaseline !== 0 &&
+    totalNonWsChars >= MIN_NORMALIZE_TEXT_LEN &&
+    dominantChars / totalNonWsChars >= MIN_MAJORITY_CHAR_RATIO;
+
+  const isEmptySpacer = !hasField && visibleRuns.length === 0 && endSz !== null;
 
   return {
     isUniformNonEmpty,
-    isEmptySpacerWithBaseline,
-    uniformBaseline: isUniformNonEmpty ? nonEmptyRuns[0].baseline : endBaseline,
+    isEmptySpacer,
+    dominantBaseline,
+    dominantSizes,
+    endBaseline,
+    endSz,
   };
 }
 
-function rewriteParagraph(pXml) {
+function rewriteNonEmptyParagraph(pXml, targetBaseline, normalizedSizes) {
   let out = pXml.replace(/<a:rPr\b[^>]*>/g, (tag) => {
     const b = extractAttrInt(tag, 'baseline');
     const sz = extractAttrInt(tag, 'sz');
-    if (b !== null && b !== 0 && sz !== null) {
-      return stripBaselineAndScaleSize(tag);
+    if (b === targetBaseline && sz !== null) {
+      return stripBaselineAndScaleSize(tag, false);
     }
     return tag;
   });
@@ -92,13 +122,21 @@ function rewriteParagraph(pXml) {
   out = out.replace(/<a:endParaRPr\b[^>]*>/g, (tag) => {
     const b = extractAttrInt(tag, 'baseline');
     const sz = extractAttrInt(tag, 'sz');
-    if (b !== null && b !== 0 && sz !== null) {
-      return stripBaselineAndScaleSize(tag);
+    if (sz === null) return tag;
+    if (b === targetBaseline) {
+      return stripBaselineAndScaleSize(tag, false);
+    }
+    if ((b === null || b === 0) && normalizedSizes.has(sz)) {
+      return stripBaselineAndScaleSize(tag, true);
     }
     return tag;
   });
 
   return out;
+}
+
+function rewriteEmptySpacerParagraph(pXml) {
+  return pXml.replace(/<a:endParaRPr\b[^>]*>/g, (tag) => stripBaselineAndScaleSize(tag, true));
 }
 
 /**
@@ -127,13 +165,16 @@ export function normalizeSlideXml(xml) {
       });
     }
 
-    const activeUniformBaselines = new Set(
-      paragraphs
-        .filter((p) => p.analysis.isUniformNonEmpty)
-        .map((p) => p.analysis.uniformBaseline)
-    );
+    const activeBaselines = new Set();
+    const activeSizes = new Set();
+    for (const p of paragraphs) {
+      if (p.analysis.isUniformNonEmpty) {
+        activeBaselines.add(p.analysis.dominantBaseline);
+        for (const sz of p.analysis.dominantSizes) activeSizes.add(sz);
+      }
+    }
 
-    if (activeUniformBaselines.size === 0) {
+    if (activeBaselines.size === 0) {
       return txBody;
     }
 
@@ -142,13 +183,21 @@ export function normalizeSlideXml(xml) {
       const info = paragraphs[idx++]?.analysis;
       if (!info) return pXml;
 
-      const shouldFix =
-        info.isUniformNonEmpty ||
-        (info.isEmptySpacerWithBaseline && activeUniformBaselines.has(info.uniformBaseline));
+      if (info.isUniformNonEmpty) {
+        modifiedCount += 1;
+        return rewriteNonEmptyParagraph(pXml, info.dominantBaseline, info.dominantSizes);
+      }
 
-      if (!shouldFix) return pXml;
-      modifiedCount += 1;
-      return rewriteParagraph(pXml);
+      if (
+        info.isEmptySpacer &&
+        ((info.endBaseline !== 0 && activeBaselines.has(info.endBaseline)) ||
+          (info.endBaseline === 0 && activeSizes.has(info.endSz)))
+      ) {
+        modifiedCount += 1;
+        return rewriteEmptySpacerParagraph(pXml);
+      }
+
+      return pXml;
     });
   });
 
