@@ -98,7 +98,7 @@ app.get('/api/health', async (_req, res) => {
   const health = await getEngineHealth();
   res.status(health.ready ? 200 : 503).json({
     ...health,
-    appVersion: '1.2.0',
+    appVersion: '1.3.0',
     maxFileSizeMb: MAX_FILE_SIZE_MB,
     fileTtlMinutes: Math.round(FILE_TTL_MS / 60_000),
     activeFiles: fileRegistry.size,

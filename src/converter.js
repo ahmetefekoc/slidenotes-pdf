@@ -5,6 +5,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { normalizePptxFileInPlace } from './pptxNormalizer.js';
+import { normalizeOdpFileInPlace } from './odpNormalizer.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -252,24 +253,24 @@ export async function convertPresentationToPdf({
         await fs.copyFile(inputPath, stagedInput);
       }
     } else if (format === 'PPT') {
-      // Probe legacy .ppt via .pptx to detect & fix uniform-baseline overflow paragraphs;
-      // if no paragraph needed repair, convert the untouched original .ppt directly.
+      // Probe legacy .ppt via LibreOffice's native lossless .odp format to detect & fix
+      // uniform-baseline overflow paragraphs without cross-format .pptx export regressions.
       try {
         const probeDir = path.join(workDir, 'ppt-probe');
         await fs.mkdir(probeDir, { recursive: true });
         await execFileAsync(
           cachedSofficePath,
-          [...baseSofficeFlags, '--convert-to', 'pptx', '--outdir', probeDir, stagedInput],
+          [...baseSofficeFlags, '--convert-to', 'odp', '--outdir', probeDir, stagedInput],
           {
             timeout: CONVERSION_TIMEOUT_MS,
             maxBuffer: 10 * 1024 * 1024,
             env: sofficeEnv,
           }
         );
-        const probePptx = path.join(probeDir, 'input.pptx');
-        const res = await normalizePptxFileInPlace(probePptx);
+        const probeOdp = path.join(probeDir, 'input.odp');
+        const res = await normalizeOdpFileInPlace(probeOdp);
         if (res.fixedParagraphs > 0) {
-          conversionSource = probePptx;
+          conversionSource = probeOdp;
           normalizedParagraphs = res.fixedParagraphs;
         }
       } catch {

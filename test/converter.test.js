@@ -12,6 +12,7 @@ import {
   getEngineHealth,
 } from '../src/converter.js';
 import { normalizeSlideXml } from '../src/pptxNormalizer.js';
+import { normalizeOdpContentXml } from '../src/odpNormalizer.js';
 import { generateSamplePptx } from '../src/sampleDeck.js';
 
 const execFileAsync = promisify(execFile);
@@ -174,4 +175,43 @@ test('normalizeSlideXml fixes uniform-baseline paragraphs without touching scien
   assert.equal(pptNorm.modifiedCount, 2);
   assert.ok(!pptNorm.xml.includes('baseline="-25000"'));
   assert.ok(pptNorm.xml.includes('<a:p><a:endParaRPr sz="2133"/></a:p>'));
+});
+
+test('normalizeOdpContentXml fixes uniform text-position styles and preserves shared scientific subscripts', () => {
+  const stylesXml = `<office:styles>
+    <style:style style:name="Default-outline1" style:family="presentation">
+      <style:text-properties fo:font-size="32pt"/>
+    </style:style>
+  </office:styles>`;
+  const contentXml = `<office:document-content>
+    <office:automatic-styles>
+      <style:style style:name="T9" style:family="text">
+        <style:text-properties fo:color="#ffffff" style:text-position="-25% 58%" fo:font-size="32pt" style:font-size-asian="32pt" style:font-size-complex="32pt"/>
+      </style:style>
+      <style:style style:name="T_NORMAL" style:family="text">
+        <style:text-properties fo:color="#ffffff" style:text-position="0% 100%" fo:font-size="24pt"/>
+      </style:style>
+    </office:automatic-styles>
+    <office:body><office:presentation>
+      <draw:page draw:name="page3">
+        <draw:custom-shape draw:style-name="gr1">
+          <text:p text:style-name="P3"><text:span text:style-name="T9">Sağlık hizmetlerindeki yapay zeka uygulamaları</text:span></text:p>
+          <text:p text:style-name="P3"><text:span text:style-name="T9"/></text:p>
+        </draw:custom-shape>
+        <draw:custom-shape draw:style-name="gr2">
+          <text:p text:style-name="P3"><text:span text:style-name="T_NORMAL">Su formülü H</text:span><text:span text:style-name="T9">2</text:span><text:span text:style-name="T_NORMAL">O şeklindedir.</text:span></text:p>
+        </draw:custom-shape>
+      </draw:page>
+    </office:presentation></office:body>
+  </office:document-content>`;
+
+  const { contentXml: out, modifiedCount } = normalizeOdpContentXml(contentXml, stylesXml);
+  assert.equal(modifiedCount, 2);
+  assert.ok(out.includes('style:name="SN_NORM_1"'));
+  assert.ok(out.includes('style:text-position="0% 100%" fo:font-size="21.33pt"'));
+  // Full paragraph and empty spacer switched to SN_NORM_1
+  assert.ok(out.includes('<text:span text:style-name="SN_NORM_1">Sağlık hizmetlerindeki yapay zeka uygulamaları</text:span>'));
+  assert.ok(out.includes('<text:p text:style-name="P3"><text:span text:style-name="SN_NORM_1"/></text:p>'));
+  // Scientific H2O formula keeps original T9 subscript completely untouched!
+  assert.ok(out.includes('<text:span text:style-name="T9">2</text:span>'));
 });
