@@ -11,6 +11,7 @@ import {
   detectPresentationFormat,
   getEngineHealth,
 } from '../src/converter.js';
+import { normalizeSlideXml } from '../src/pptxNormalizer.js';
 import { generateSamplePptx } from '../src/sampleDeck.js';
 
 const execFileAsync = promisify(execFile);
@@ -125,4 +126,37 @@ test('CLI converts sample presentation and writes GitHub Step Summary markdown',
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('normalizeSlideXml fixes uniform-baseline paragraphs without touching scientific subscripts', () => {
+  const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree>
+    <p:sp><p:txBody>
+      <a:p>
+        <a:r><a:rPr b="0" baseline="-25000" sz="3200"/><a:t>Sağlık hizmetlerindeki yapay zeka uygulamaları</a:t></a:r>
+        <a:endParaRPr sz="1400"/>
+      </a:p>
+      <a:p>
+        <a:r><a:t/></a:r>
+        <a:endParaRPr baseline="-25000" sz="3200"/>
+      </a:p>
+    </p:txBody></p:sp>
+    <p:sp><p:txBody>
+      <a:p>
+        <a:r><a:rPr sz="2400"/><a:t>Su formülü H</a:t></a:r>
+        <a:r><a:rPr baseline="-25000" sz="2400"/><a:t>2</a:t></a:r>
+        <a:r><a:rPr sz="2400"/><a:t>O şeklindedir.</a:t></a:r>
+      </a:p>
+    </p:txBody></p:sp>
+  </p:spTree></p:cSld>
+</p:sld>`;
+
+  const { xml, modifiedCount } = normalizeSlideXml(sampleXml);
+  assert.equal(modifiedCount, 2);
+  // First textbox paragraph + empty spacer should have baseline stripped and sz scaled 3200 -> 2133
+  assert.ok(xml.includes('<a:rPr b="0" sz="2133"/>'), `Expected scaled run rPr, got:\n${xml}`);
+  assert.ok(xml.includes('<a:endParaRPr sz="2133"/>'), `Expected scaled spacer endParaRPr, got:\n${xml}`);
+  // Second textbox (H2O scientific formula) must remain completely untouched
+  assert.ok(xml.includes('<a:rPr baseline="-25000" sz="2400"/><a:t>2</a:t>'), 'Scientific subscript H2O must remain untouched');
 });

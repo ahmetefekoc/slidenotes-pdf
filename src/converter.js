@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { normalizePptxFileInPlace } from './pptxNormalizer.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -222,6 +223,15 @@ export async function convertPresentationToPdf({
   try {
     await fs.mkdir(profileDir, { recursive: true });
     await fs.copyFile(inputPath, stagedInput);
+
+    if (format === 'PPTX') {
+      try {
+        await normalizePptxFileInPlace(stagedInput);
+      } catch {
+        // Fallback safely to the untouched original PPTX if archive structure is unusual
+        await fs.copyFile(inputPath, stagedInput);
+      }
+    }
 
     const filterArg = buildPdfFilterArg({ quality, includeNotes, pdfA });
     const profileUrl = `file://${profileDir}`;

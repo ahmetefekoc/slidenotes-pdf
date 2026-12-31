@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:22-trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     NODE_ENV=production \
@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     MAX_CONCURRENT_JOBS=2 \
     FILE_TTL_MINUTES=20
 
-# LibreOffice Impress + Office metric-compatible fonts + poppler-utils (pdfinfo)
+# Modern LibreOffice Impress (Debian Trixie 25+/26+) + Office metric-compatible fonts + poppler-utils
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-impress \
     libreoffice-core \
@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-crosextra-carlito \
     fonts-crosextra-caladea \
     fonts-liberation \
+    fonts-liberation2 \
     fonts-dejavu-core \
     fonts-noto-core \
     fontconfig \
