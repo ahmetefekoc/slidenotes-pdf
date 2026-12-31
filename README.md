@@ -18,6 +18,21 @@ PowerPoint (`.ppt` ve `.pptx`) sunumlarını yazı tipleri, tablolar, grafikler 
 - Birden fazla dosya için **Tümünü ZIP İndir**
 - Tek tıkla test için dahili **Örnek sunumla dene** aracı
 
+## GitHub Actions ile Kullanım
+
+### 1. Doğrudan Actions Üzerinden PDF Dönüştürme (`PPT / PPTX → PDF Dönüştür`)
+1. GitHub reposunda **Actions → PPT / PPTX → PDF Dönüştür → Run workflow** bölümünü açın.
+2. Dönüştürmek istediğiniz `.ppt`/`.pptx` dosyasının direkt linkini (`source_url`) veya repo içindeki klasör/dosya yolunu (`repo_path`) girin (boş bırakırsanız örnek sunum dönüştürülür).
+3. Kalite (`lossless` / `balanced`), konuşmacı notları ve `PDF/A-2b` seçeneklerini belirleyip çalıştırın.
+4. İşlem tamamlandığında **Artifacts → `SlideNotes-PDF-Output`** altından PDF çıktısını indirin.
+
+### 2. Hazır Docker İmajı (`CI Test & Docker Image`)
+Her `main` push'unda LibreOffice dönüştürme testleri çalışır ve hazır Docker imajı GitHub Container Registry'ye yayınlanır:
+
+```bash
+docker run -p 3000:3000 ghcr.io/ahmetefekoc/slidenotes-pdf:latest
+```
+
 ## Docker ile Çalıştırma (Önerilen)
 
 ```bash

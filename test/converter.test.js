@@ -99,3 +99,30 @@ test('LibreOffice converts real Turkish PPTX to lossless 2-page PDF preserving t
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('CLI converts sample presentation and writes GitHub Step Summary markdown', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'slidenotes-cli-test-'));
+  const outDir = path.join(tmpDir, 'out');
+  const summaryPath = path.join(tmpDir, 'summary.md');
+  try {
+    await execFileAsync(process.execPath, [
+      path.resolve('src/cli.js'),
+      '--sample',
+      '--output',
+      outDir,
+      '--quality',
+      'lossless',
+      '--summary',
+      summaryPath,
+    ]);
+
+    const outFiles = await fs.readdir(outDir);
+    assert.ok(outFiles.includes('SlideNotes_Ornek_Sunum.pdf'), `Expected PDF in output dir, got: ${outFiles}`);
+
+    const summary = await fs.readFile(summaryPath, 'utf8');
+    assert.ok(summary.includes('SlideNotes PDF Dönüştürme Özeti'));
+    assert.ok(summary.includes('SlideNotes_Ornek_Sunum.pdf'));
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});

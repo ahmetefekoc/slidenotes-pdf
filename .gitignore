@@ -1,5 +1,6 @@
 node_modules/
 tmp/
+converted-pdfs/
 .env
 *.log
 .DS_Store

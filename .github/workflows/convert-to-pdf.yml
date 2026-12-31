@@ -1,0 +1,100 @@
+name: PPT / PPTX → PDF Dönüştür
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: 'Dönüştürülecek .ppt/.pptx dosyasının direkt indirme linki (isteğe bağlı)'
+        required: false
+        type: string
+        default: ''
+      repo_path:
+        description: 'Repodaki dosya veya klasör yolu (ör: input/ — boşsa örnek sunum kullanılır)'
+        required: false
+        type: string
+        default: 'input'
+      quality:
+        description: 'PDF çıktı kalitesi'
+        required: true
+        type: choice
+        default: 'lossless'
+        options:
+          - lossless
+          - balanced
+      include_notes:
+        description: 'Konuşmacı notlarını PDF çıktısına dahil et'
+        required: false
+        type: boolean
+        default: false
+      pdf_a:
+        description: 'PDF/A-2b arşiv uyumluluğu'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    name: Convert Presentations to PDF
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install LibreOffice Impress & Office metric fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libreoffice-impress \
+            libreoffice-core \
+            fonts-crosextra-carlito \
+            fonts-crosextra-caladea \
+            fonts-liberation \
+            fonts-dejavu-core \
+            fonts-noto-core \
+            poppler-utils
+          sudo cp fontconfig/30-office-metric-aliases.conf /etc/fonts/conf.d/30-office-metric-aliases.conf
+          sudo fc-cache -fv
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Convert PPT / PPTX to original-fidelity PDF
+        env:
+          INPUT_URL: ${{ inputs.source_url }}
+          INPUT_PATH: ${{ inputs.repo_path }}
+          INPUT_QUALITY: ${{ inputs.quality }}
+          INPUT_NOTES: ${{ inputs.include_notes }}
+          INPUT_PDFA: ${{ inputs.pdf_a }}
+        run: |
+          ARGS=("--output" "converted-pdfs" "--quality" "$INPUT_QUALITY")
+          if [ -n "$INPUT_URL" ]; then
+            ARGS+=("--url" "$INPUT_URL")
+          elif [ -n "$INPUT_PATH" ] && [ -e "$INPUT_PATH" ]; then
+            ARGS+=("--input" "$INPUT_PATH")
+          else
+            ARGS+=("--sample")
+          fi
+          if [ "$INPUT_NOTES" = "true" ]; then
+            ARGS+=("--notes")
+          fi
+          if [ "$INPUT_PDFA" = "true" ]; then
+            ARGS+=("--pdfa")
+          fi
+          node src/cli.js "${ARGS[@]}"
+
+      - name: Upload converted PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlideNotes-PDF-Output
+          path: converted-pdfs/*.pdf
+          retention-days: 7
+          if-no-files-found: error
